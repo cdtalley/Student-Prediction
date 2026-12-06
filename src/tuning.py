@@ -20,13 +20,18 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 def _prepare_data(
     X: pd.DataFrame, y: pd.Series, use_smote: bool = True, random_state: int = 42
 ) -> tuple:
-    """Resample with SMOTE if requested. Returns (X, y) ready for CV."""
-    X = X.fillna(X.median()).replace([np.inf, -np.inf], np.nan).fillna(X.median())
-    if use_smote:
-        smote = SMOTE(random_state=random_state)
-        X_res, y_res = smote.fit_resample(X, y)
-        return pd.DataFrame(X_res, columns=X.columns), pd.Series(y_res)
+    """Clean inf/NaN only. Resampling happens inside each CV fold (see _smote_train_fold),
+    never on the full dataset: oversampling before splitting puts near-copies of validation
+    rows into training and inflates every CV score."""
+    X = X.replace([np.inf, -np.inf], np.nan)
+    X = X.fillna(X.median())
     return X, y
+
+
+def _smote_train_fold(X_tr: pd.DataFrame, y_tr: pd.Series, random_state: int):
+    """SMOTE on a training fold only."""
+    X_res, y_res = SMOTE(random_state=random_state).fit_resample(X_tr, y_tr)
+    return pd.DataFrame(X_res, columns=X_tr.columns), pd.Series(y_res)
 
 
 def tune_retention_model(
@@ -59,11 +64,14 @@ def tune_retention_model(
             "random_state": random_state,
             "eval_metric": "auc",
         }
-        model = XGBClassifier(**params)
-        scores = cross_val_score(
-            model, X_res, y_res, cv=skf, scoring="roc_auc", n_jobs=1
-        )
-        return scores.mean()
+        scores = []
+        for train_idx, val_idx in skf.split(X_res, y_res):
+            X_tr, y_tr = _smote_train_fold(X_res.iloc[train_idx], y_res.iloc[train_idx], random_state)
+            model = XGBClassifier(**params)
+            model.fit(X_tr, y_tr, verbose=False)
+            p = model.predict_proba(X_res.iloc[val_idx])[:, 1]
+            scores.append(roc_auc_score(y_res.iloc[val_idx], p))
+        return float(np.mean(scores))
 
     sampler = TPESampler(n_startup_trials=20, seed=random_state)
     study = optuna.create_study(direction="maximize", sampler=sampler)
@@ -131,8 +139,8 @@ def tune_lead_scoring_model(
 
         cv_scores = []
         for train_idx, val_idx in skf.split(X_res, y_res):
-            X_tr, X_val = X_res.iloc[train_idx], X_res.iloc[val_idx]
-            y_tr, y_val = y_res.iloc[train_idx], y_res.iloc[val_idx]
+            X_val, y_val = X_res.iloc[val_idx], y_res.iloc[val_idx]
+            X_tr, y_tr = _smote_train_fold(X_res.iloc[train_idx], y_res.iloc[train_idx], random_state)
 
             xgb = XGBClassifier(
                 n_estimators=xgb_params["n_estimators"],

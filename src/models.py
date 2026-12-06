@@ -17,6 +17,38 @@ import joblib
 from typing import Dict, Tuple, List
 
 
+def _smote(X: pd.DataFrame, y: pd.Series, random_state: int):
+    """Oversample the minority class. Call this on TRAINING data only, after the split."""
+    X_res, y_res = SMOTE(random_state=random_state).fit_resample(X, y)
+    return pd.DataFrame(X_res, columns=X.columns), pd.Series(y_res)
+
+
+def _split_then_prepare(X: pd.DataFrame, y: pd.Series, test_size: float, random_state: int):
+    """Split FIRST (stratified, natural class balance kept in test), then impute from train medians.
+
+    Returns X_train, X_test, y_train, y_test. Resampling is applied later, to train only.
+    """
+    X = X.replace([np.inf, -np.inf], np.nan)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=test_size, random_state=random_state, stratify=y
+    )
+    medians = X_train.median()
+    return X_train.fillna(medians), X_test.fillna(medians), y_train, y_test
+
+
+def _cv_scores(fit_predict, X_train: pd.DataFrame, y_train: pd.Series, use_smote: bool, random_state: int):
+    """Stratified 5-fold ROC AUC on the training portion; SMOTE is fit inside each fold only."""
+    scores = []
+    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=random_state)
+    for tr_idx, va_idx in skf.split(X_train, y_train):
+        X_tr, y_tr = X_train.iloc[tr_idx], y_train.iloc[tr_idx]
+        X_va, y_va = X_train.iloc[va_idx], y_train.iloc[va_idx]
+        if use_smote:
+            X_tr, y_tr = _smote(X_tr, y_tr, random_state)
+        scores.append(roc_auc_score(y_va, fit_predict(X_tr, y_tr, X_va)))
+    return np.array(scores)
+
+
 class RetentionModel:
     """Student retention prediction model with early and mid-semester variants."""
     
@@ -36,19 +68,9 @@ class RetentionModel:
             params: Optional tuned hyperparameters (from src.tuning.tune_retention_model).
                     If None, uses sensible defaults.
         """
-        # Handle class imbalance
-        if use_smote:
-            smote = SMOTE(random_state=self.random_state)
-            X_resampled, y_resampled = smote.fit_resample(X, y)
-            X_resampled = pd.DataFrame(X_resampled, columns=X.columns)
-            y_resampled = pd.Series(y_resampled)
-        else:
-            X_resampled, y_resampled = X, y
-
-        # Train-test split
-        X_train, X_test, y_train, y_test = train_test_split(
-            X_resampled, y_resampled, test_size=0.2, random_state=self.random_state, stratify=y_resampled
-        )
+        # Split first, then rebalance only the training data (no synthetic rows near the test set).
+        X_train, X_test, y_train, y_test = _split_then_prepare(X, y, 0.2, self.random_state)
+        X_fit, y_fit = _smote(X_train, y_train, self.random_state) if use_smote else (X_train, y_train)
 
         # Use tuned params or defaults
         default_params = dict(
@@ -57,18 +79,19 @@ class RetentionModel:
         )
         model_params = {**default_params, **(params or {})}
         self.model = XGBClassifier(**model_params)
-        
-        self.model.fit(X_train, y_train, verbose=False)
-        
+
+        self.model.fit(X_fit, y_fit, verbose=False)
+
         self.feature_names = list(X.columns)
-        
-        # Cross-validation
-        cv_scores = cross_val_score(
-            self.model, X_resampled, y_resampled,
-            cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=self.random_state),
-            scoring='roc_auc'
-        )
-        
+
+        # Cross-validation on the training portion; SMOTE inside each fold
+        def _fit_predict(X_tr, y_tr, X_va):
+            m = XGBClassifier(**model_params)
+            m.fit(X_tr, y_tr, verbose=False)
+            return m.predict_proba(X_va)[:, 1]
+
+        cv_scores = _cv_scores(_fit_predict, X_train, y_train, use_smote, self.random_state)
+
         # Predictions
         y_pred_proba = self.model.predict_proba(X_test)[:, 1]
         y_pred = self.model.predict(X_test)
@@ -156,23 +179,10 @@ class LeadScoringModel:
                     best_xgb_params, best_lgb_params, ensemble_weight.
                     If None, uses sensible defaults.
         """
-        # Fill any remaining NaNs (SMOTE requires finite values)
-        X = X.fillna(X.median())
-        X = X.replace([np.inf, -np.inf], np.nan).fillna(X.median())
-
-        # Handle class imbalance (enrollment is rare)
-        if use_smote:
-            smote = SMOTE(random_state=self.random_state)
-            X_resampled, y_resampled = smote.fit_resample(X, y)
-            X_resampled = pd.DataFrame(X_resampled, columns=X.columns)
-            y_resampled = pd.Series(y_resampled)
-        else:
-            X_resampled, y_resampled = X, y
-
-        # Train-test split
-        X_train, X_test, y_train, y_test = train_test_split(
-            X_resampled, y_resampled, test_size=0.2, random_state=self.random_state, stratify=y_resampled
-        )
+        # Split first, then rebalance only the training data. The test set keeps the natural
+        # enrollment rate, so AUC / AP / precision / recall describe the real population.
+        X_train, X_test, y_train, y_test = _split_then_prepare(X, y, 0.2, self.random_state)
+        X_fit, y_fit = _smote(X_train, y_train, self.random_state) if use_smote else (X_train, y_train)
 
         # Use tuned params or defaults
         if params:
@@ -186,7 +196,7 @@ class LeadScoringModel:
             xgb_params = dict(
                 n_estimators=200, max_depth=5, learning_rate=0.05,
                 subsample=0.8, colsample_bytree=0.8, random_state=self.random_state,
-                eval_metric='auc', early_stopping_rounds=20
+                eval_metric='auc'
             )
             lgb_params = dict(
                 n_estimators=200, max_depth=5, learning_rate=0.05,
@@ -194,53 +204,41 @@ class LeadScoringModel:
             )
             self.ensemble_weights = (0.6, 0.4)
 
-        xgb_params.setdefault("early_stopping_rounds", 20)
+        # No early stopping against the test set: that would tune the model on the data we report on.
+        xgb_params.pop("early_stopping_rounds", None)
         xgb_model = XGBClassifier(**xgb_params)
         lgb_model = LGBMClassifier(**lgb_params)
-        
-        xgb_model.fit(X_train, y_train, eval_set=[(X_test, y_test)], verbose=False)
-        lgb_model.fit(X_train, y_train, eval_set=[(X_test, y_test)])
-        
+
+        xgb_model.fit(X_fit, y_fit, verbose=False)
+        lgb_model.fit(X_fit, y_fit)
+
         # Ensemble predictions (weighted average)
         w_xgb, w_lgb = self.ensemble_weights
         xgb_proba = xgb_model.predict_proba(X_test)[:, 1]
         lgb_proba = lgb_model.predict_proba(X_test)[:, 1]
         y_pred_proba = w_xgb * xgb_proba + w_lgb * lgb_proba
         y_pred = (y_pred_proba > 0.5).astype(int)
-        
+
         self.model = xgb_model
         self.lgb_model = lgb_model
         self.feature_names = list(X.columns)
-        
-        # Cross-validation on ensemble
-        def ensemble_predict(X_cv):
-            xgb_p = xgb_model.predict_proba(X_cv)[:, 1]
-            lgb_p = lgb_model.predict_proba(X_cv)[:, 1]
-            return w_xgb * xgb_p + w_lgb * lgb_p
-        
-        # Manual CV for ensemble
-        cv_scores = []
-        skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=self.random_state)
-        for train_idx, val_idx in skf.split(X_resampled, y_resampled):
-            X_cv_train, X_cv_val = X_resampled.iloc[train_idx], X_resampled.iloc[val_idx]
-            y_cv_train, y_cv_val = y_resampled.iloc[train_idx], y_resampled.iloc[val_idx]
-            
-            xgb_cv = XGBClassifier(**{k: v for k, v in xgb_params.items() if k != "early_stopping_rounds"})
+
+        # Cross-validation on the training portion; SMOTE inside each fold
+        def _fit_predict(X_tr, y_tr, X_va):
+            xgb_cv = XGBClassifier(**xgb_params)
             lgb_cv = LGBMClassifier(**lgb_params)
-            xgb_cv.fit(X_cv_train, y_cv_train, verbose=False)
-            lgb_cv.fit(X_cv_train, y_cv_train)
-            xgb_p = xgb_cv.predict_proba(X_cv_val)[:, 1]
-            lgb_p = lgb_cv.predict_proba(X_cv_val)[:, 1]
-            ensemble_p = w_xgb * xgb_p + w_lgb * lgb_p
-            
-            cv_scores.append(roc_auc_score(y_cv_val, ensemble_p))
-        
+            xgb_cv.fit(X_tr, y_tr, verbose=False)
+            lgb_cv.fit(X_tr, y_tr)
+            return w_xgb * xgb_cv.predict_proba(X_va)[:, 1] + w_lgb * lgb_cv.predict_proba(X_va)[:, 1]
+
+        cv_scores = _cv_scores(_fit_predict, X_train, y_train, use_smote, self.random_state)
+
         # Metrics
         auc = roc_auc_score(y_test, y_pred_proba)
         ap = average_precision_score(y_test, y_pred_proba)
         self.test_auc = auc
         self.test_ap = ap
-        
+
         # SHAP explainer (lazy import to avoid numba/numpy version constraints at import time)
         import shap
         self.shap_explainer = shap.TreeExplainer(self.model)
@@ -254,8 +252,8 @@ class LeadScoringModel:
         self._feature_importance = feature_importance
         
         results = {
-            'cv_auc_mean': np.mean(cv_scores),
-            'cv_auc_std': np.std(cv_scores),
+            'cv_auc_mean': float(np.mean(cv_scores)),
+            'cv_auc_std': float(np.std(cv_scores)),
             'test_auc': auc,
             'test_ap': ap,
             'classification_report': classification_report(y_test, y_pred, output_dict=True),

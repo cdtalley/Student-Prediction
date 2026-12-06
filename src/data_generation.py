@@ -250,14 +250,37 @@ class LeadScoringDataGenerator:
         
         crm_df = pd.DataFrame(crm_data)
         
-        # SIS data (student information system) - only for enrolled students
-        sis_data = []
-        enrolled_leads = self.rng.choice(
-            self.n_leads, 
-            size=int(self.n_leads * self.enrollment_rate), 
-            replace=False
+        # SIS data (student information system) - only for enrolled students.
+        #
+        # Who enrolls is decided from signals that exist BEFORE enrollment (web engagement,
+        # CRM lead score, marketing touches) plus a large random component. An earlier version
+        # of this generator drew enrolled leads uniformly at random, so no pre-enrollment
+        # feature could carry any signal and the only way to "predict" enrollment was to read
+        # SIS fields that exist only after enrollment (the leak fixed in this repo).
+        # The signal strength below is a fixed modeling choice, not tuned to hit a metric:
+        # test AUC on this data measures how well the model recovers a *designed* relationship,
+        # not real-world admissions performance.
+        crm_idx = crm_df.set_index('lead_id')
+        lead_ids = ga4_df['lead_id'].to_numpy()
+        def zscore(v: np.ndarray) -> np.ndarray:
+            """Standardize, treating missing values (no CRM record) as average (0)."""
+            v = np.asarray(v, dtype=float)
+            out = (v - np.nanmean(v)) / (np.nanstd(v) + 1e-9)
+            return np.nan_to_num(out, nan=0.0)
+
+        propensity = (
+            0.8 * zscore(ga4_df['engagement_score'])
+            + 0.4 * ga4_df['form_submit'].to_numpy()
+            + 0.6 * zscore(crm_idx['lead_score'].reindex(lead_ids))
+            + 0.3 * zscore(crm_idx['email_clicks'].reindex(lead_ids))
         )
-        
+        # Fixed enrollment rate: take the top-k by propensity + Gumbel noise (a weighted draw
+        # without replacement), so the base rate stays at `enrollment_rate`.
+        n_enroll = int(self.n_leads * self.enrollment_rate)
+        keys = propensity + self.rng.gumbel(size=self.n_leads)
+        enrolled_leads = lead_ids[np.argsort(-keys)[:n_enroll]]
+
+        sis_data = []
         for lead_id in enrolled_leads:
             # Academic info
             gpa = self.rng.normal(3.3, 0.5)

@@ -201,34 +201,15 @@ class LeadScoringFeatureEngineer:
         features['total_marketing_touches'] = features['email_opens'] + features['phone_contacts']
         features['responsive'] = (features['response_time_hours'] < 24).astype(int)
         
-        # SIS features (only for enrolled students)
-        features['has_sis_data'] = features['gpa'].notna().astype(int)
-        
-        # Fill SIS missing values
-        features['gpa'] = features['gpa'].fillna(features['gpa'].median())
-        features['test_score'] = features['test_score'].fillna(features['test_score'].median())
-        features['application_complete_days'] = features['application_complete_days'].fillna(
-            features['application_complete_days'].median()
-        )
-        features['recommendation_letters'] = features['recommendation_letters'].fillna(0)
-        features['financial_aid_applied'] = features['financial_aid_applied'].fillna(0)
-        features['scholarship_eligible'] = features['scholarship_eligible'].fillna(0)
-        
-        # Academic quality indicators
-        features['high_gpa'] = (features['gpa'] > 3.5).astype(int)
-        features['high_test_score'] = (features['test_score'] > 1300).astype(int)
-        features['strong_application'] = (
-            (features['gpa'] > 3.3).astype(int) * 0.4 +
-            (features['test_score'] > 1200).astype(int) * 0.3 +
-            (features['recommendation_letters'] >= 2).astype(int) * 0.3
-        )
-        
+        # NOTE: SIS fields (gpa, test_score, application_complete_days, recommendation_letters,
+        # financial_aid_applied, scholarship_eligible) are deliberately NOT turned into features.
+        # A lead only gets an SIS record after enrolling, so a lead model that sees them (or even
+        # a "has an SIS record" flag) is reading the answer. See "Leakage found and fixed" in README.
+
         # Cross-source features
         features['ga4_crm_alignment'] = (
             (features['engagement_score'] > 0.5) & (features['lead_score'] > 0.5)
         ).astype(int)
-        
-        features['quick_application'] = (features['application_complete_days'] < 14).astype(int)
         
         # Program interest encoding
         if 'program_interest' in features.columns:
@@ -241,14 +222,11 @@ class LeadScoringFeatureEngineer:
         return features
     
     def get_feature_columns(self) -> List[str]:
-        """Get list of feature column names."""
+        """Features available at prediction time (before a lead enrolls): web analytics + CRM only."""
         return [
             'page_views', 'session_duration', 'bounce_rate', 'engagement_score',
             'high_engagement', 'low_bounce', 'source_encoded', 'form_submit',
             'brochure_download', 'video_watch', 'has_crm_data', 'age', 'lead_score',
             'email_opens', 'email_clicks', 'phone_contacts', 'email_engagement',
-            'total_marketing_touches', 'responsive', 'has_sis_data', 'gpa',
-            'test_score', 'high_gpa', 'high_test_score', 'strong_application',
-            'application_complete_days', 'quick_application', 'recommendation_letters',
-            'financial_aid_applied', 'scholarship_eligible', 'ga4_crm_alignment'
+            'total_marketing_touches', 'responsive', 'ga4_crm_alignment'
         ]

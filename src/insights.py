@@ -84,14 +84,8 @@ def _lead_score_reasons(row: pd.Series) -> List[str]:
         reasons.append("Multiple marketing touches")
     if row.get("has_crm_data", 0) == 1 and row.get("email_engagement", 0) > 0.2:
         reasons.append("Email engagement")
-    if row.get("strong_application", 0) > 0.5:
-        reasons.append("Strong application signals")
-    if row.get("quick_application", 0) == 1:
-        reasons.append("Fast application completion")
     if row.get("ga4_crm_alignment", 0) == 1:
         reasons.append("GA4-CRM engagement alignment")
-    if row.get("has_sis_data", 0) == 1:
-        reasons.append("Enrollment/SIS data present")
     return reasons[:10]  # Cap for UI
 
 
@@ -127,8 +121,12 @@ def build_coach_list(
         *mid_features["_risk_prob"].map(lambda p: _prob_to_band(p, RETENTION_BAND_RANGES))
     )
     # Get school_id from df (first semester rows, keyed by student_id)
-    first_sem = df[df["semester"] == 1][["student_id", "school_id", "mid_gpa", "gpa_high_school"]].drop_duplicates("student_id")
-    merged = mid_features.merge(first_sem, on="student_id", how="left")
+    # mid_features is derived from df, so it usually already carries these columns; merging them
+    # again would create school_id_x / school_id_y. Only bring over what is missing.
+    wanted = ["school_id", "mid_gpa", "gpa_high_school"]
+    extra = [c for c in wanted if c not in mid_features.columns]
+    first_sem = df[df["semester"] == 1][["student_id"] + extra].drop_duplicates("student_id")
+    merged = mid_features.merge(first_sem, on="student_id", how="left") if extra else mid_features
     merged["school_id"] = merged["school_id"].fillna(0).astype(int)
 
     out = []

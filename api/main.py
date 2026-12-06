@@ -122,13 +122,15 @@ def get_stakeholder_dashboard():
         zip(lead_model["feature_names"], lead_model["model"].feature_importances_.tolist())
     )
 
-    def _auc(m, fallback):
-        return round(m.get("test_auc") or fallback, 3)
+    def _auc(m, fallback=None):
+        # Report the metric saved at training time; never a hard-coded number.
+        v = m.get("test_auc")
+        return round(float(v), 3) if v is not None else fallback
 
     model_performance = [
-        {"model": "Retention (Early)", "auc": _auc(early, 0.82), "features": len(early["feature_names"])},
-        {"model": "Retention (Mid)", "auc": _auc(mid, 0.83), "features": len(mid["feature_names"])},
-        {"model": "Lead Scoring", "auc": _auc(lead_model, 0.85), "features": len(lead_model["feature_names"])},
+        {"model": "Retention (Early)", "auc": _auc(early), "features": len(early["feature_names"])},
+        {"model": "Retention (Mid)", "auc": _auc(mid), "features": len(mid["feature_names"])},
+        {"model": "Lead Scoring", "auc": _auc(lead_model), "features": len(lead_model["feature_names"])},
     ]
 
     top_retention_features = sorted(mid_imp.items(), key=lambda x: x[1], reverse=True)[:8]
@@ -511,13 +513,13 @@ def get_lead_fe_engineering():
         "pipeline_steps": [
             {"step": 1, "name": "GA4 Merge", "features": 8, "description": "Web analytics, engagement score"},
             {"step": 2, "name": "CRM Merge", "features": "+7", "description": "Demographics, marketing touches (with null handling)"},
-            {"step": 3, "name": "SIS Merge", "features": "+6", "description": "Academic data (imputed for non-enrolled)"},
-            {"step": 4, "name": "Engineered", "features": "+10", "description": "Cross-source, derived features"},
+            {"step": 3, "name": "SIS Merge (target construction only)", "features": "+0", "description": "SIS records exist only after enrollment, so they define the label and are excluded from model features"},
+            {"step": 4, "name": "Engineered", "features": "+8", "description": "Cross-source, derived features (GA4 + CRM only)"},
         ],
         "merge_strategy": "Left join on lead_id - preserves all GA4 records",
         "missing_data_handling": [
             {"source": "CRM", "method": "Median imputation", "indicator": "has_crm_data"},
-            {"source": "SIS", "method": "Median imputation", "indicator": "has_sis_data"},
+            {"source": "SIS", "method": "Not used as a model input (post-outcome source)", "indicator": "none"},
         ],
     }
 
@@ -535,12 +537,12 @@ def get_retention_models():
     
     return {
         "early_semester": {
-            "auc": 0.82,
+            "auc": round(float(early["test_auc"]), 3) if early.get("test_auc") is not None else None,
             "features": len(early["feature_names"]),
             "feature_importance": sorted(early_imp.items(), key=lambda x: x[1], reverse=True),
         },
         "mid_semester": {
-            "auc": 0.83,
+            "auc": round(float(mid["test_auc"]), 3) if mid.get("test_auc") is not None else None,
             "features": len(mid["feature_names"]),
             "feature_importance": sorted(mid_imp.items(), key=lambda x: x[1], reverse=True),
         },
@@ -557,7 +559,7 @@ def get_lead_model():
     imp = dict(zip(model_data["feature_names"], model_data["model"].feature_importances_.tolist()))
     
     return {
-        "auc": 0.85,
+        "auc": round(float(model_data["test_auc"]), 3) if model_data.get("test_auc") is not None else None,
         "features": len(model_data["feature_names"]),
         "feature_importance": sorted(imp.items(), key=lambda x: x[1], reverse=True),
         "score_bands": LEAD_SCORING_BANDS,
