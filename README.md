@@ -8,7 +8,7 @@ This project addresses two critical business problems in higher education:
 
 1. **Student Retention Prediction**: Predicts which students are at risk of dropping out, with models for both early-semester (beginning of term) and mid-semester (midway through) predictions. This enables proactive intervention and resource allocation.
 
-2. **Lead Scoring**: Predicts which prospective students (leads) are most likely to enroll, integrating data from multiple sources (GA4 web analytics, CRM, and SIS) despite incomplete join coverage.
+2. **Lead Scoring**: Predicts which prospective students (leads) are most likely to enroll, integrating web analytics (GA4) and CRM data despite incomplete join coverage. SIS records define the enrollment label and are not used as features.
 
 ## 🏗️ Architecture
 
@@ -64,7 +64,7 @@ This will:
 - Generate synthetic datasets for retention and lead scoring
 - Train early-semester retention model (15 features)
 - Train mid-semester retention model (24 features)
-- Train lead scoring ensemble model (XGB+LGB, 29 features)
+- Train lead scoring ensemble model (XGB+LGB, 20 pre-enrollment features)
 - Save models to `models/` directory
 
 ### Launch Full Stack
@@ -96,7 +96,7 @@ Open **http://localhost:3000** for the stakeholder dashboard. For Apache Superse
 
 **Key Features:**
 - Handles missing exit dates (realistic data quality issue)
-- Addresses class imbalance with SMOTE
+- Addresses class imbalance with SMOTE, applied to training data only (after the split)
 - Cross-validation for robust performance estimates
 - SHAP values for model interpretability
 
@@ -105,7 +105,7 @@ Open **http://localhost:3000** for the stakeholder dashboard. For Apache Superse
 **Multi-Source Integration**
 - GA4 web analytics (100% coverage)
 - CRM marketing data (70% coverage - realistic join issue)
-- SIS academic data (15% coverage - only enrolled students)
+- SIS academic data (15% coverage - only enrolled students; used to build the label, **never as a model input**, see [Leakage found and fixed](#-leakage-found-and-fixed))
 
 **Ensemble Approach**
 - XGBoost + LightGBM weighted ensemble
@@ -115,18 +115,40 @@ Open **http://localhost:3000** for the stakeholder dashboard. For Apache Superse
 **Key Features:**
 - Engagement scoring from web behavior
 - Marketing touchpoint analysis
-- Academic quality indicators
+- Marketing responsiveness and CRM engagement ratios
 - Cross-source feature alignment
 
 ## 📈 Model Performance
 
-### Retention Models
-- **Early Semester**: AUC ~0.75-0.80
-- **Mid-Semester**: AUC ~0.82-0.87 (improved with additional data)
+Measured by running `python src/train.py` on the bundled synthetic data (seed 42, 80/20 stratified split, test set kept at the natural class balance; CV is 5-fold on the training portion with SMOTE applied inside each fold).
 
-### Lead Scoring
-- **Enrollment Prediction**: AUC ~0.78-0.85
-- Handles class imbalance (15% enrollment rate)
+| Model | Features | Test AUC | CV AUC (mean ± sd) | Test AP | Precision / recall / F1 @ 0.5 |
+|---|---|---|---|---|---|
+| Retention, early semester | 15 | **0.735** | 0.730 ± 0.007 | 0.620 | 0.60 / 0.53 / 0.56 |
+| Retention, mid semester | 24 | **0.746** | 0.738 ± 0.007 | 0.655 | 0.62 / 0.51 / 0.56 |
+| Lead scoring (XGBoost + LightGBM) | 20 | **0.780** | 0.770 ± 0.012 | 0.418 | 0.52 / 0.22 / 0.31 |
+
+Base rates: 37.6% of students withdraw; 15% of leads enroll (so a random model has AP of about 0.376 and 0.15). The data is synthetic. The retention signal comes from the generator's risk factors, and the lead signal is a deliberately designed relationship between pre-enrollment engagement and enrollment, so these numbers show the pipeline recovers a known pattern without cheating. They are not a claim about real admissions or retention performance.
+
+## 🔎 Leakage found and fixed
+
+An earlier version of this repo reported a lead-scoring AUC of 1.000 and retention AUCs of 0.83 and 0.85. None of those numbers were real. The model wasn't broken; the features and the split were. (Same story as [The Model Wasn't Broken. The Features Were.](https://medium.com/@cdraket/the-model-wasnt-broken-the-features-were-ee15ec1ce485) ) Three problems:
+
+1. **Post-outcome features in the lead model.** SIS records (GPA, test score, application days, recommendation letters, aid flags) exist only for leads who already enrolled. The model was fed those fields, plus a `has_sis_data` flag and four features derived from them. A missing SIS record meant "did not enroll", so the label was readable straight off the inputs: test AUC 1.000, cross-validation 1.000 with zero variance. That is a post-outcome and target-proxy leak, the same class as an `exit_date` that is only filled in after a customer leaves.
+2. **Resampling before the split.** SMOTE was run on the full dataset and the train/test split and cross-validation happened afterward. Synthetic minority rows interpolated from test-set neighbors ended up in training, and the test set was artificially balanced. This inflated both retention models by roughly 0.1 AUC.
+3. **Early stopping on the test set** (lead model), which tuned the model on the data it was scored on.
+
+**The fix:** the lead model now uses only web-analytics and CRM features, which are available before a lead enrolls (20 features, down from 31). SIS data is kept only to build the label. Every model splits first, imputes with training medians, and applies SMOTE to training data only, including inside each cross-validation fold and the Optuna tuning loop. Early stopping against the test set is gone.
+
+**What it showed.** With the leak removed, the lead model dropped from 1.000 to 0.483 AUC, which is chance. The old data generator had picked enrolled leads at random, so no pre-enrollment feature carried any signal and the 1.000 came entirely from the leak. The generator now draws enrollment from pre-enrollment engagement and CRM signals plus heavy noise (strength fixed up front, not tuned to a target metric), and the table above is the result.
+
+| | Before | After |
+|---|---|---|
+| Lead scoring test AUC | 1.000 (CV 1.000 ± 0.000) | 0.780 (CV 0.770 ± 0.012) |
+| Retention early test AUC | 0.832 (CV 0.821) | 0.735 (CV 0.730) |
+| Retention mid test AUC | 0.847 (CV 0.841) | 0.746 (CV 0.738) |
+
+Average precision before and after is not directly comparable: the old test set was artificially balanced to 50% positives, the new one keeps the real 37.6% and 15% base rates. Remaining caveats: Optuna tuning (`TUNE=1`) selects hyperparameters on data that includes the final test rows, and feature scalings such as `age_normalized` use full-dataset statistics. Neither touches labels, but a production version should fit them on training data only.
 
 ## 🖥️ Next.js Web Interface
 
@@ -219,14 +241,14 @@ This project addresses real-world data challenges:
 
 1. **Missing Exit Dates**: 35% of withdrawn students lack exit dates
 2. **Incomplete Joins**: CRM data covers only 70% of leads
-3. **Sparse SIS Data**: Only enrolled students have SIS records
+3. **Post-outcome SIS Data**: Only enrolled students have SIS records, so they are excluded from lead features
 4. **Class Imbalance**: Low enrollment rates (15%) and withdrawal rates
 
 All models handle these issues through:
 - Missing value imputation
 - Feature engineering for missing data indicators
-- SMOTE for class imbalance
-- Robust validation strategies
+- SMOTE for class imbalance, fit on training folds only
+- Split-first validation (no resampling, early stopping or imputation fit on test data)
 
 ## 🛠️ Technical Stack
 

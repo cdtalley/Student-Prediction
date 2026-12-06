@@ -35,9 +35,10 @@ ML platform predicting student dropout risk and enrollment probability with XGBo
 
 ## Key Metrics (from trained models)
 
-- **Retention Early**: ~78–82% AUC (15 features)
-- **Retention Mid**: ~82–87% AUC (24 features)
-- **Lead Scoring**: ~78–85% AUC (29 features, XGB+LGB ensemble)
+- **Retention Early**: 0.735 test AUC (15 features)
+- **Retention Mid**: 0.746 test AUC (24 features)
+- **Lead Scoring**: 0.780 test AUC (20 pre-enrollment features, XGB+LGB ensemble)
+- Synthetic data; leakage found and fixed, see README
 
 ---
 
@@ -52,7 +53,7 @@ ML platform predicting student dropout risk and enrollment probability with XGBo
 
 ## Resume Bullets (Copy-Paste Ready)
 
-- **Built end-to-end ML platform** for student retention and lead scoring using XGBoost/LightGBM ensembles; engineered 15–29 features per model with multi-source data integration (GA4/CRM/SIS) and handling of real-world data quality issues (missing joins, class imbalance).
+- **Built end-to-end ML platform** for student retention and lead scoring using XGBoost/LightGBM ensembles; engineered 15–24 features per model with multi-source data integration (GA4/CRM; SIS used for labels only) and handling of real-world data quality issues (missing joins, class imbalance).
 - **Designed FastAPI REST API** exposing model metrics, score bands, feature importance, and stakeholder aggregations; consumed by Next.js dashboard for executive KPIs and risk visualizations.
 - **Provisioned Apache Superset dashboards via Python API**—automated creation of datasets, 25+ charts, and Executive Dashboard for BI stakeholders.
 - **Implemented validation and interpretability** with stratified cross-validation, SHAP values, ABCD risk bands with intervention recommendations, and metrics persisted in model artifacts for real-time API exposure.

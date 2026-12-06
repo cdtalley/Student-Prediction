@@ -45,20 +45,20 @@ EARLY SEMESTER MODEL
 Features: 15
 Training samples: 10000
 
-Cross-validation AUC: 0.7823 (±0.0123)
-Test AUC: 0.7891
-Test AP: 0.6543
+Cross-validation AUC: 0.7296 (±0.0067)
+Test AUC: 0.7354
+Test AP: 0.6202
 Model saved to models/retention_early_model.pkl
 
 ------------------------------------------------------------
 MID-SEMESTER MODEL
 ------------------------------------------------------------
-Features: 25
+Features: 24
 Training samples: 10000
 
-Cross-validation AUC: 0.8456 (±0.0098)
-Test AUC: 0.8521
-Test AP: 0.7234
+Cross-validation AUC: 0.7381 (±0.0069)
+Test AUC: 0.7463
+Test AP: 0.6547
 Model saved to models/retention_mid_model.pkl
 ```
 

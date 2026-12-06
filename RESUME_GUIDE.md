@@ -6,13 +6,13 @@
 **Student Retention & Lead Scoring Analytics Platform**
 
 ### One-Line Description
-Built end-to-end ML platform predicting student dropout risk and enrollment probability using ensemble models (XGBoost/LightGBM) with multi-source data integration, achieving 82-87% AUC for retention and 78-85% AUC for lead scoring.
+Built end-to-end ML platform predicting student dropout risk and enrollment probability using ensemble models (XGBoost/LightGBM) with multi-source data integration, with 0.74-0.75 test AUC for retention and 0.78 for lead scoring on synthetic data (after finding and removing target leakage that had inflated earlier numbers).
 
 ## Resume Bullet Points
 
 ### Technical Implementation
-- **Developed production-ready ML pipeline** for student retention with early-semester (15 features) and mid-semester (24 features) models, achieving 78-87% AUC using XGBoost with cross-validation and SMOTE for class imbalance
-- **Built XGBoost+LightGBM ensemble lead scoring model** integrating GA4, CRM, and SIS data sources with 70% join coverage, handling missing data and sparse features to predict enrollment probability
+- **Developed production-ready ML pipeline** for student retention with early-semester (15 features) and mid-semester (24 features) models, reaching 0.74-0.75 test AUC using XGBoost with cross-validation and SMOTE applied after the split
+- **Built XGBoost+LightGBM ensemble lead scoring model** integrating GA4 and CRM data with 70% join coverage (SIS records used for labels only), handling missing data and sparse features to predict enrollment probability
 - **Engineered 29 lead and 24 retention features** from multi-source datasets (web analytics, CRM touchpoints, academic records) with robust missing-value handling and data quality indicators
 - **Designed FastAPI REST API** serving model metrics, score bands, feature importance, and stakeholder aggregations; Next.js dashboard consumes API for executive KPIs and risk visualizations
 - **Provisioned Apache Superset dashboards via API**—automated creation of datasets, 25+ charts, and Executive Dashboard from Python scripts for BI stakeholders
@@ -45,7 +45,7 @@ Built end-to-end ML platform predicting student dropout risk and enrollment prob
 
 **Solution**: "I built a robust feature engineering pipeline that created indicators for missing data, used SMOTE to handle class imbalance, and developed an ensemble model combining XGBoost and LightGBM. I also created two retention models - one for early semester and one for mid-semester - to enable different intervention timelines."
 
-**Results**: "The models achieved 82-87% AUC for retention prediction and 78-85% AUC for lead scoring. More importantly, I built an interactive dashboard that made these predictions actionable for student success teams, with clear risk scores and intervention recommendations."
+**Results**: "The models reached about 0.74-0.75 test AUC for retention and 0.78 for lead scoring on synthetic data, after I found and removed target leakage that had made earlier numbers look much better. More importantly, I built an interactive dashboard that made these predictions actionable for student success teams, with clear risk scores and intervention recommendations."
 
 **Technical Depth**: "I implemented proper validation with stratified cross-validation, handled missing data systematically, and used SHAP for interpretability. The stack includes a FastAPI backend, Next.js stakeholder dashboard, and Superset dashboards provisioned via API. The code is production-ready with configuration management and modular design."
 
