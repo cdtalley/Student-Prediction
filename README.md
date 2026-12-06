@@ -2,7 +2,7 @@
 
 A comprehensive machine learning platform for predicting student retention and lead scoring, built with production-ready code and best practices.
 
-## 🎯 Project Overview
+## Project Overview
 
 This project addresses two critical business problems in higher education:
 
@@ -10,7 +10,7 @@ This project addresses two critical business problems in higher education:
 
 2. **Lead Scoring**: Predicts which prospective students (leads) are most likely to enroll, integrating web analytics (GA4) and CRM data despite incomplete join coverage. SIS records define the enrollment label and are not used as features.
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 Student Prediction/
@@ -37,7 +37,7 @@ Student Prediction/
 └── requirements.txt
 ```
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Installation
 
@@ -80,7 +80,7 @@ cd web && npm install && npm run dev
 
 Open **http://localhost:3000** for the stakeholder dashboard. For Apache Superset BI dashboards, see Docker setup below.
 
-## 📊 Features
+## Features
 
 ### Student Retention Models
 
@@ -118,7 +118,7 @@ Open **http://localhost:3000** for the stakeholder dashboard. For Apache Superse
 - Marketing responsiveness and CRM engagement ratios
 - Cross-source feature alignment
 
-## 📈 Model Performance
+## Model Performance
 
 Measured by running `python src/train.py` on the bundled synthetic data (seed 42, 80/20 stratified split, test set kept at the natural class balance; CV is 5-fold on the training portion with SMOTE applied inside each fold).
 
@@ -130,7 +130,7 @@ Measured by running `python src/train.py` on the bundled synthetic data (seed 42
 
 Base rates: 37.6% of students withdraw; 15% of leads enroll (so a random model has AP of about 0.376 and 0.15). The data is synthetic. The retention signal comes from the generator's risk factors, and the lead signal is a deliberately designed relationship between pre-enrollment engagement and enrollment, so these numbers show the pipeline recovers a known pattern without cheating. They are not a claim about real admissions or retention performance.
 
-## 🔎 Leakage found and fixed
+## Leakage found and fixed
 
 An earlier version of this repo reported a lead-scoring AUC of 1.000 and retention AUCs of 0.83 and 0.85. None of those numbers were real. The model wasn't broken; the features and the split were. (Same story as [The Model Wasn't Broken. The Features Were.](https://medium.com/@cdraket/the-model-wasnt-broken-the-features-were-ee15ec1ce485) ) Three problems:
 
@@ -150,7 +150,7 @@ An earlier version of this repo reported a lead-scoring AUC of 1.000 and retenti
 
 Average precision before and after is not directly comparable: the old test set was artificially balanced to 50% positives, the new one keeps the real 37.6% and 15% base rates. Remaining caveats: Optuna tuning (`TUNE=1`) selects hyperparameters on data that includes the final test rows, and feature scalings such as `age_normalized` use full-dataset statistics. Neither touches labels, but a production version should fit them on training data only.
 
-## 🖥️ Next.js Web Interface
+## Next.js Web Interface
 
 A sleek, dark-themed Next.js dashboard with comprehensive data pipeline visualizations:
 
@@ -183,7 +183,7 @@ Both retention and lead scoring use ABCD bands with specific actions:
 - **Retention**: A=Critical → phone+meeting, B=High → phone+advisor, C=Medium → email, D=Low → monitor
 - **Leads**: A=Hot → priority call, B=Warm → phone+email, C=Cool → nurture, D=Cold → low touch
 
-## 📊 Apache Superset (BI Dashboards)
+## Apache Superset (BI Dashboards)
 
 Optional Docker-based Superset for executive dashboards:
 
@@ -194,13 +194,13 @@ python scripts/superset_provision.py   # loads data + provisions (deletes old da
 
 Login: `admin` / `admin` → **Executive Dashboard**
 
-## ☁️ Cloud (Optional)
+## Cloud (Optional)
 
 - **BigQuery**: Set `DATA_SOURCE=bigquery` and `GCP_PROJECT` to load from BigQuery instead of CSV.
 - **Cloud Run**: `gcloud run deploy` with the included Dockerfile.
 - See [CLOUD.md](CLOUD.md) for BigQuery setup and Cloud Functions/Run deploy.
 
-## 🎨 Streamlit Dashboard (Legacy)
+## Streamlit Dashboard (Legacy)
 
 The Streamlit dashboard (`streamlit run dashboard.py`) includes:
 
@@ -227,7 +227,7 @@ The Streamlit dashboard (`streamlit run dashboard.py`) includes:
    - Missing data analysis
    - Statistical summaries
 
-## 🔧 Configuration
+## Configuration
 
 Edit `config.yaml` to adjust:
 - Dataset sizes
@@ -235,7 +235,7 @@ Edit `config.yaml` to adjust:
 - Model parameters
 - File paths
 
-## 📝 Data Quality Considerations
+## Data Quality Considerations
 
 This project addresses real-world data challenges:
 
@@ -250,7 +250,7 @@ All models handle these issues through:
 - SMOTE for class imbalance, fit on training folds only
 - Split-first validation (no resampling, early stopping or imputation fit on test data)
 
-## 🛠️ Technical Stack
+## Technical Stack
 
 - **ML Frameworks**: XGBoost, LightGBM, scikit-learn
 - **API**: FastAPI, REST endpoints
@@ -261,25 +261,25 @@ All models handle these issues through:
 - **Data Processing**: pandas, numpy
 - **Validation**: Cross-validation, stratified splits
 
-## 📚 Best Practices Implemented
+## Best Practices Implemented
 
-- ✅ Proper train/validation/test splits
-- ✅ Cross-validation for robust metrics
-- ✅ Handling class imbalance
-- ✅ Feature engineering pipelines
-- ✅ Model interpretability (SHAP)
-- ✅ Production-ready code structure
-- ✅ Configuration management
-- ✅ Comprehensive documentation
-- ✅ Interactive visualization dashboard
+- Proper train/validation/test splits
+- Cross-validation for robust metrics
+- Handling class imbalance
+- Feature engineering pipelines
+- Model interpretability (SHAP)
+- Production-ready code structure
+- Configuration management
+- Comprehensive documentation
+- Interactive visualization dashboard
 
-## 🎓 Use Cases
+## Use Cases
 
 1. **Early Intervention**: Identify at-risk students at semester start
 2. **Resource Allocation**: Prioritize coaching and support services
 3. **Marketing Optimization**: Focus on high-quality leads
 4. **Enrollment Planning**: Forecast enrollment from lead pipeline
 
-## 📄 License
+## License
 
 This is a portfolio project demonstrating data science and ML engineering capabilities.

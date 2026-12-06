@@ -119,10 +119,3 @@ Student Prediction/
 └── README.md
 ```
 
-## For Portfolio/Resume
-
-See `RESUME_GUIDE.md` for:
-- Resume bullet points
-- Interview talking points
-- LinkedIn post template
-- Portfolio presentation tips
