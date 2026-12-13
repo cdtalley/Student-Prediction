@@ -1,5 +1,28 @@
 # Student Prediction Analytics Platform
 
+## In plain language
+
+This is a student-retention and lead-scoring project. An earlier version of the lead model looked perfect because it used columns that exist only after enrollment. The write-up below is about removing that leak. The 0.81 test AUC on Drake Talley's CV is Collegis Education client work. It is not a score printed by this repository's synthetic run.
+
+Who it is for: reviewers of the leakage fix and the API shape.
+
+How it works:
+
+1. Features are built from columns that would exist before the outcome.
+2. A model scores risk.
+3. A small API exposes a health check and the scoring route.
+
+Quickstart:
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install pytest fastapi httpx pandas numpy scikit-learn
+pytest tests/test_api.py -q
+```
+
+Limits: demo tables are not Collegis records.
+
+
 A comprehensive machine learning platform for predicting student retention and lead scoring, built with production-ready code and best practices.
 
 ## Project Overview
