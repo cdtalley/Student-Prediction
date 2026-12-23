@@ -30,7 +30,7 @@ jupyter notebook notebooks/stakeholder_demo.ipynb
 ## What it covers
 
 1. **Data & EDA** — Retention and lead scoring data, quality issues (missing exit dates, sparse joins)
-2. **Feature engineering** — Early (15) and mid-semester (24) retention features; lead scoring (29)
+2. **Feature engineering** — Early (15) and mid-semester (24) retention features; lead scoring (20 pre-enrollment features)
 3. **Models** — Train or load; AUC, calibration, confusion matrix
 4. **Stakeholder Q&A:**
    - Q1: How accurate? (ROC, precision-recall, calibration)

@@ -31,36 +31,7 @@ This will:
 
 **Expected runtime**: 2-5 minutes depending on your machine
 
-**Expected output**:
-```
-TRAINING STUDENT RETENTION MODELS
-============================================================
-Generating retention data...
-Data shape: (25000, 25)
-Withdrawal rate: 45.23%
-
-------------------------------------------------------------
-EARLY SEMESTER MODEL
-------------------------------------------------------------
-Features: 15
-Training samples: 10000
-
-Cross-validation AUC: 0.7296 (±0.0067)
-Test AUC: 0.7354
-Test AP: 0.6202
-Model saved to models/retention_early_model.pkl
-
-------------------------------------------------------------
-MID-SEMESTER MODEL
-------------------------------------------------------------
-Features: 24
-Training samples: 10000
-
-Cross-validation AUC: 0.7381 (±0.0069)
-Test AUC: 0.7463
-Test AP: 0.6547
-Model saved to models/retention_mid_model.pkl
-```
+Training prints feature counts (15 early / 24 mid / 20 lead), CV and test AUC/AP, and saves models under `models/`. For the measured synthetic metrics table, see the README **Model Performance** section.
 
 ## Step 3: Launch Dashboard
 

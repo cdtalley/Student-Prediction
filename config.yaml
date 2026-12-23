@@ -18,7 +18,7 @@ data:
 model:
   retention:
     early_semester_features: 15
-    mid_semester_features: 25
+    mid_semester_features: 24
     test_size: 0.2
     val_size: 0.15
     random_state: 42

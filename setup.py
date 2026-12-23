@@ -18,7 +18,9 @@ def setup_project():
     print("\nNext steps:")
     print("1. Install dependencies: pip install -r requirements.txt")
     print("2. Generate data and train models: python src/train.py")
-    print("3. Launch dashboard: streamlit run dashboard.py")
+    print("3. Launch API: python -m uvicorn api.main:app --host 0.0.0.0 --port 8000")
+    print("4. Launch Next.js dashboard: cd web && npm install && npm run dev")
+    print("   (Legacy Streamlit UI: streamlit run dashboard.py)")
 
 if __name__ == '__main__':
     setup_project()
