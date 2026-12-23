@@ -1,6 +1,6 @@
 # Student Prediction Analytics Platform
 
-Predicts which enrolled students are at risk of withdrawing and which prospective leads are likely to enroll, so institutions can intervene and prioritize outreach before the outcome is known. Features are built only from information available before the label; models score retention risk and enrollment likelihood; a FastAPI backend and Next.js dashboard expose health checks, score bands, and stakeholder views. An earlier lead model here scored perfectly because it used post-enrollment columns—the write-up below documents removing that leak. Data in this repository is synthetic. The 0.81 test AUC cited on the CV is from Collegis Education client work, not from this repo's synthetic run.
+Predicts which enrolled students are at risk of withdrawing and which prospective leads are likely to enroll, so institutions can intervene and prioritize outreach before the outcome is known. Features are built only from information available before the label; models score retention risk and enrollment likelihood; a FastAPI backend and Next.js dashboard expose health checks, score bands, and stakeholder views. An earlier lead model here scored perfectly because it used post-enrollment columns: the write-up below documents removing that leak. Data in this repository is synthetic. The 0.81 test AUC cited on the CV is from Collegis Education client work, not from this repo's synthetic run.
 
 ## Project Overview
 
