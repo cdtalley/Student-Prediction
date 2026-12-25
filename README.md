@@ -1,29 +1,6 @@
 # Student Prediction Analytics Platform
 
-## In plain language
-
-This is a student-retention and lead-scoring project. An earlier version of the lead model looked perfect because it used columns that exist only after enrollment. The write-up below is about removing that leak. The 0.81 test AUC on Drake Talley's CV is Collegis Education client work. It is not a score printed by this repository's synthetic run.
-
-Who it is for: reviewers of the leakage fix and the API shape.
-
-How it works:
-
-1. Features are built from columns that would exist before the outcome.
-2. A model scores risk.
-3. A small API exposes a health check and the scoring route.
-
-Quickstart:
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install pytest fastapi httpx pandas numpy scikit-learn
-pytest tests/test_api.py -q
-```
-
-Limits: demo tables are not Collegis records.
-
-
-A comprehensive machine learning platform for predicting student retention and lead scoring, built with production-ready code and best practices.
+Predicts which enrolled students are at risk of withdrawing and which prospective leads are likely to enroll, so institutions can intervene and prioritize outreach before the outcome is known. Features are built only from information available before the label; models score retention risk and enrollment likelihood; a FastAPI backend and Next.js dashboard expose health checks, score bands, and stakeholder views. An earlier lead model here scored perfectly because it used post-enrollment columns: the write-up below documents removing that leak. Data in this repository is synthetic. The 0.81 test AUC cited on the CV is from Collegis Education client work, not from this repo's synthetic run.
 
 ## Project Overview
 
@@ -128,7 +105,7 @@ Open **http://localhost:3000** for the stakeholder dashboard. For Apache Superse
 **Multi-Source Integration**
 - GA4 web analytics (100% coverage)
 - CRM marketing data (70% coverage - realistic join issue)
-- SIS academic data (15% coverage - only enrolled students; used to build the label, **never as a model input**, see [Leakage found and fixed](#-leakage-found-and-fixed))
+- SIS academic data (15% coverage - only enrolled students; used to build the label, **never as a model input**, see [Leakage found and fixed](#leakage-found-and-fixed))
 
 **Ensemble Approach**
 - XGBoost + LightGBM weighted ensemble
@@ -155,7 +132,7 @@ Base rates: 37.6% of students withdraw; 15% of leads enroll (so a random model h
 
 ## Leakage found and fixed
 
-An earlier version of this repo reported a lead-scoring AUC of 1.000 and retention AUCs of 0.83 and 0.85. None of those numbers were real. The model wasn't broken; the features and the split were. (Same story as [The Model Wasn't Broken. The Features Were.](https://medium.com/@cdraket/the-model-wasnt-broken-the-features-were-ee15ec1ce485) ) Three problems:
+An earlier version of this repo reported a lead-scoring AUC of 1.000 and retention AUCs of 0.83 and 0.85. None of those numbers were real. The model wasn't broken; the features and the split were. (Same story as [The Model Wasn't Broken. The Features Were.](https://medium.com/@cdraket/the-model-wasnt-broken-the-features-were-ee15ec1ce485).) Three problems:
 
 1. **Post-outcome features in the lead model.** SIS records (GPA, test score, application days, recommendation letters, aid flags) exist only for leads who already enrolled. The model was fed those fields, plus a `has_sis_data` flag and four features derived from them. A missing SIS record meant "did not enroll", so the label was readable straight off the inputs: test AUC 1.000, cross-validation 1.000 with zero variance. That is a post-outcome and target-proxy leak, the same class as an `exit_date` that is only filled in after a customer leaves.
 2. **Resampling before the split.** SMOTE was run on the full dataset and the train/test split and cross-validation happened afterward. Synthetic minority rows interpolated from test-set neighbors ended up in training, and the test set was artificially balanced. This inflated both retention models by roughly 0.1 AUC.
